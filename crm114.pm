@@ -911,7 +911,7 @@ sub plugin_report {
   my $timing = $self->{main}->UNIVERSAL::can("time_method") &&
                $self->{main}->time_method("crm114_report");
 
-  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self, $options->{msg});
+  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $options->{msg});
 
   $self->call_crm($pms, "train_spam");
 
@@ -935,7 +935,7 @@ sub plugin_revoke {
   my $timing = $self->{main}->UNIVERSAL::can("time_method") &&
                $self->{main}->time_method("crm114_revoke");
 
-  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self, $options->{msg});
+  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $options->{msg});
 
   $self->call_crm($pms, "train_good");
 
@@ -958,7 +958,7 @@ sub learn_message {
   my $timing = $self->{main}->UNIVERSAL::can("time_method") &&
                $self->{main}->time_method("crm114_report");
 
-  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self, $options->{msg});
+  my $pms = Mail::SpamAssassin::PerMsgStatus->new($self->{main}, $options->{msg});
 
   my $isspam = $options->{isspam};
 
