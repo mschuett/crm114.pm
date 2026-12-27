@@ -106,6 +106,12 @@ add_header all CRM114-Status _CRM114STATUS_ ( _CRM114SCORE_ )
 # default: 0
 #crm114_learn 1
 
+# commandline for training, if it should differ from crm114_command
+# mailreaver.crm only learns if :text_cache: is set in mailfilter.cf.
+# Without a text cache use mailfilter.crm instead.
+# default: same as crm114_command
+#crm114_learn_command /usr/local/bin/crm -u /var/amavis/.crm114 mailfilter.crm
+
 # should CRM114 be trained by SA-autolearn?
 # If enabled, then SA's autolearn also calls the CRM114 plugin.
 #
