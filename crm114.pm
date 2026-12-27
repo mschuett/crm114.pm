@@ -184,6 +184,24 @@ and lets CRM114 learn the mail as spam/ham.
     type => $Mail::SpamAssassin::Conf::CONF_TYPE_BOOL
   });
 
+=item crm114_learn_command string	(default: C<crm114_command>)
+
+The commandline used for training, if it should differ from C<crm114_command>.
+
+F<mailreaver.crm> trains from its text cache. If C<:text_cache:> is empty in
+F<mailfilter.cf>, then it reports success without learning anything. In that
+case use F<mailfilter.crm>, which learns the message directly:
+
+  crm114_learn_command crm -u ~/.crm114 mailfilter.crm
+
+=cut
+
+  push (@cmds, {
+    setting => 'crm114_learn_command',
+    default => '',
+    type => $Mail::SpamAssassin::Conf::CONF_TYPE_STRING
+  });
+
 =item crm114_autolearn	(0|1)	(default: 0)
 
 Set this if CRM114 should be trained by SA's autolearn function.
@@ -528,6 +546,9 @@ sub call_crm {
   my $crm114_status;
 
   my $crm114_command = $self->{main}->{conf}->{crm114_command};
+  if ($action ne "check" && $self->{main}->{conf}->{crm114_learn_command}) {
+    $crm114_command = $self->{main}->{conf}->{crm114_learn_command};
+  }
   my $crm114_remove_existing_spam_headers =
             $self->{main}->{conf}->{crm114_remove_existing_spam_headers};
   my $crm114_remove_existing_virus_headers =
@@ -602,8 +623,12 @@ sub call_crm {
   my $crm114_spam_threshold = $self->{main}->{conf}->{crm114_spam_threshold};
   my $ditch_cache_file = $action eq "check" && !$crm114_use_cacheID;
   my @crm114_options;
-  push(@crm114_options, '--spam')  if $action eq "train_spam";
-  push(@crm114_options, '--good')  if $action eq "train_good";
+  # mailfilter.crm has other names for these options than mailreaver.crm
+  my $is_mailfilter = $crm114_command =~ /\bmailfilter\.crm\b/;
+  push(@crm114_options, $is_mailfilter ? '--learnspam' : '--spam')
+    if $action eq "train_spam";
+  push(@crm114_options, $is_mailfilter ? '--learnnonspam' : '--good')
+    if $action eq "train_good";
   #push(@crm114_options, '--report_only');  # versions cca. 20081111 and later
   push(@crm114_options, '--dontstore', '--stats_only')  if $ditch_cache_file;
   push(@crm114_options, '--good_threshold='.$crm114_good_threshold);
@@ -902,6 +927,18 @@ sub check_crm {
   return 0;
 }
 
+# Did the training succeed? The possible answers are
+#   mailreaver.crm: LEARNED AND CACHED SPAM (or GOOD)
+#   mailfilter.crm: LEARNED SPAM (or NONSPAM),
+#                   LEARN AS SPAM UNNECESSARY- ... (or NONSPAM)
+sub training_ok {
+  my ($action, $isspam) = @_;
+
+  return 0 if !defined $action;
+  return $action =~ /^LEARN(?:ED AND CACHED| AS|ED) SPAM\b/ ? 1 : 0  if $isspam;
+  return $action =~ /^LEARN(?:ED AND CACHED GOOD|(?: AS|ED) NONSPAM)\b/ ? 1 : 0;
+}
+
 sub plugin_report {
   my ($self, $options) = @_;
 
@@ -916,7 +953,7 @@ sub plugin_report {
   $self->call_crm($pms, "train_spam");
 
   my $action = $pms->get_tag("CRM114ACTION");
-  if ($action eq "LEARNED AND CACHED SPAM") {
+  if (training_ok($action, 1)) {
     $options->{report}->{report_available} = 1;
     $options->{report}->{report_return} = 1;
     dbg("crm114: trained spam message");
@@ -940,7 +977,7 @@ sub plugin_revoke {
   $self->call_crm($pms, "train_good");
 
   my $action = $pms->get_tag("CRM114ACTION");
-  if ($action eq "LEARNED AND CACHED GOOD") {
+  if (training_ok($action, 0)) {
     $options->{revoke}->{revoke_available} = 1;
     $options->{revoke}->{revoke_return} = 1;
     dbg("crm114: trained ham/good message");
@@ -966,7 +1003,7 @@ sub learn_message {
     $self->call_crm($pms, "train_spam");
 
     my $action = $pms->get_tag("CRM114ACTION");
-    if ($action eq "LEARNED AND CACHED SPAM") {
+    if (training_ok($action, 1)) {
       $options->{report}->{report_available} = 1;
       $options->{report}->{report_return} = 1;
       dbg("crm114: trained spam message");
@@ -978,7 +1015,7 @@ sub learn_message {
       $self->call_crm($pms, "train_good");
 
       my $action = $pms->get_tag("CRM114ACTION");
-      if ($action eq "LEARNED AND CACHED GOOD") {
+      if (training_ok($action, 0)) {
         $options->{revoke}->{revoke_available} = 1;
         $options->{revoke}->{revoke_return} = 1;
         dbg("crm114: trained ham/good message");
@@ -1017,7 +1054,7 @@ sub autolearn {
   if ($isspam) {
     $self->call_crm($pms, "train_spam");
     my $action = $pms->get_tag("CRM114ACTION");
-    if (defined $action && $action eq "LEARNED AND CACHED SPAM") {
+    if (training_ok($action, 1)) {
       dbg("crm114: trained spam message: %s -> %s",
           $crm114_status, $sa_verdict);
     }
@@ -1029,7 +1066,7 @@ sub autolearn {
   else {
     $self->call_crm($pms, "train_good");
     my $action = $pms->get_tag("CRM114ACTION");
-    if (defined $action && $action eq "LEARNED AND CACHED GOOD") {
+    if (training_ok($action, 0)) {
       dbg("crm114: trained good message: %s -> %s",
           $crm114_status, $sa_verdict);
     }
