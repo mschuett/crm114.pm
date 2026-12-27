@@ -118,6 +118,18 @@ add_header all CRM114-Status _CRM114STATUS_ ( _CRM114SCORE_ )
 # default: 0
 #crm114_autolearn 1
 
+# keep CRM114's own result out of SA's autolearn decision
+# SA does not autolearn a message as spam if the learning rules say ham, and
+# vice versa. A CRM114 database that is still small or one-sided would then
+# block exactly those messages it needs to learn.
+# recommended with crm114_autolearn
+#tflags CRM114_CHECK noautolearn
+#tflags CRM114_GOOD noautolearn
+#tflags CRM114_PROB_GOOD noautolearn
+#tflags CRM114_UNSURE noautolearn
+#tflags CRM114_PROB_SPAM noautolearn
+#tflags CRM114_SPAM noautolearn
+
 # should we preserve the message and its CRM114-CacheID for training
 # or discard it?
 #
