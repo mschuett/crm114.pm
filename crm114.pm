@@ -852,7 +852,8 @@ sub check_crm {
         dbg("crm114: score is %3.4f, returned CRM114_SPAM", $crm114_score);
       }
       elsif ($crm114_status eq "UNSURE") {
-        $pms->{conf}->{descriptions}->{CRM114_UNSURE} = $description;
+        $pms->{conf}->{descriptions}->{$_} = $description
+          for qw(CRM114_PROB_SPAM CRM114_PROB_GOOD CRM114_UNSURE);
         # 'probably'-cases: 0.5*$threshold <= x < $threshold
         if ($crm114_score <= 0.5*$crm114_spam_threshold) {
           $sa_score = $crm114_staticscore_prob_spam;
